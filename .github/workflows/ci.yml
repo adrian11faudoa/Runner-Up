@@ -1,0 +1,269 @@
+name: FitFlow CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # ─────────────────────────────────────────────
+  # Backend Tests
+  # ─────────────────────────────────────────────
+  test-backend:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: fitflow_test
+          POSTGRES_USER: fitflow
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        working-directory: ./backend
+        run: pip install -r requirements.txt
+
+      - name: Run migrations
+        working-directory: ./backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://fitflow:test_password@localhost:5432/fitflow_test
+          SECRET_KEY: test-secret-key-for-ci-32-chars-long
+        run: alembic upgrade head
+
+      - name: Run tests
+        working-directory: ./backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://fitflow:test_password@localhost:5432/fitflow_test
+          REDIS_URL: redis://localhost:6379
+          SECRET_KEY: test-secret-key-for-ci-32-chars-long
+          ENVIRONMENT: testing
+        run: |
+          pytest tests/ -v \
+            --cov=app \
+            --cov-report=xml \
+            --cov-report=term-missing \
+            --cov-fail-under=80
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          file: ./backend/coverage.xml
+          flags: backend
+
+  # ─────────────────────────────────────────────
+  # Flutter Tests
+  # ─────────────────────────────────────────────
+  test-flutter:
+    name: Flutter Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.16.x'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        working-directory: ./flutter_app
+        run: flutter pub get
+
+      - name: Generate code
+        working-directory: ./flutter_app
+        run: flutter pub run build_runner build --delete-conflicting-outputs
+
+      - name: Analyze
+        working-directory: ./flutter_app
+        run: flutter analyze
+
+      - name: Run unit tests
+        working-directory: ./flutter_app
+        run: flutter test --coverage
+
+      - name: Upload Flutter coverage
+        uses: codecov/codecov-action@v4
+        with:
+          file: ./flutter_app/coverage/lcov.info
+          flags: flutter
+
+  # ─────────────────────────────────────────────
+  # Build Docker Image
+  # ─────────────────────────────────────────────
+  build-docker:
+    name: Build & Push Docker
+    runs-on: ubuntu-latest
+    needs: [test-backend]
+    if: github.ref == 'refs/heads/main'
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/api
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=sha,prefix=sha-
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ─────────────────────────────────────────────
+  # Deploy to Production
+  # ─────────────────────────────────────────────
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [build-docker]
+    if: github.ref == 'refs/heads/main'
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to server
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.PROD_HOST }}
+          username: ${{ secrets.PROD_USER }}
+          key: ${{ secrets.PROD_SSH_KEY }}
+          script: |
+            cd /opt/fitflow
+            docker-compose -f docker/docker-compose.prod.yml pull
+            docker-compose -f docker/docker-compose.prod.yml up -d --no-build
+            docker-compose -f docker/docker-compose.prod.yml exec -T api alembic upgrade head
+            echo "✅ Deployed FitFlow $(date)"
+
+  # ─────────────────────────────────────────────
+  # Build Flutter Release APK
+  # ─────────────────────────────────────────────
+  build-android:
+    name: Build Android Release
+    runs-on: ubuntu-latest
+    needs: [test-flutter]
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.16.x'
+          channel: 'stable'
+
+      - name: Install dependencies
+        working-directory: ./flutter_app
+        run: flutter pub get
+
+      - name: Build APK
+        working-directory: ./flutter_app
+        env:
+          API_BASE_URL: https://api.fitflow.app/v1
+          ADMOB_BANNER_ID: ${{ secrets.ADMOB_BANNER_ID }}
+          ADMOB_INTERSTITIAL_ID: ${{ secrets.ADMOB_INTERSTITIAL_ID }}
+        run: |
+          flutter build apk --release \
+            --dart-define=API_BASE_URL=$API_BASE_URL \
+            --dart-define=ADMOB_BANNER_ID=$ADMOB_BANNER_ID
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fitflow-release-apk
+          path: flutter_app/build/app/outputs/flutter-apk/app-release.apk
+
+  # ─────────────────────────────────────────────
+  # Build Flutter iOS
+  # ─────────────────────────────────────────────
+  build-ios:
+    name: Build iOS Release
+    runs-on: macos-latest
+    needs: [test-flutter]
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.16.x'
+          channel: 'stable'
+
+      - name: Install dependencies
+        working-directory: ./flutter_app
+        run: flutter pub get
+
+      - name: Build iOS
+        working-directory: ./flutter_app
+        run: flutter build ios --release --no-codesign
+
+      - name: Archive IPA
+        run: |
+          cd flutter_app/build/ios/iphoneos
+          zip -r FitFlow.ipa Runner.app
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fitflow-ios-ipa
+          path: flutter_app/build/ios/iphoneos/FitFlow.ipa
