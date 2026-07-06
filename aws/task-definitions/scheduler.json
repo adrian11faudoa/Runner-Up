@@ -1,0 +1,21 @@
+{
+  "family": "runnerup-prod-scheduler",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/runnerup-prod-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/runnerup-prod-ecs-task",
+  "containerDefinitions": [{
+    "name": "scheduler",
+    "image": "ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/runnerup-prod-api:latest",
+    "essential": true,
+    "command": ["celery","-A","app.tasks.celery_app","beat","--loglevel=info"],
+    "environment": [{"name":"ENVIRONMENT","value":"prod"},{"name":"AWS_REGION","value":"us-east-1"}],
+    "secrets": [
+      {"name":"DATABASE_URL","valueFrom":"arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:runnerup/prod/database:database_url::"},
+      {"name":"SECRET_KEY","valueFrom":"arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:runnerup/prod/app:SECRET_KEY::"}
+    ],
+    "logConfiguration": {"logDriver":"awslogs","options":{"awslogs-group":"/ecs/runnerup-prod/scheduler","awslogs-region":"us-east-1","awslogs-stream-prefix":"scheduler"}}
+  }]
+}

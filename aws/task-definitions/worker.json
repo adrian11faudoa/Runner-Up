@@ -1,0 +1,22 @@
+{
+  "family": "runnerup-prod-worker",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/runnerup-prod-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/runnerup-prod-ecs-task",
+  "containerDefinitions": [{
+    "name": "worker",
+    "image": "ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/runnerup-prod-api:latest",
+    "essential": true,
+    "command": ["celery","-A","app.tasks.celery_app","worker","--loglevel=info","--concurrency=4","-Q","default,workouts,emails,ai"],
+    "environment": [{"name":"ENVIRONMENT","value":"prod"},{"name":"AWS_REGION","value":"us-east-1"}],
+    "secrets": [
+      {"name":"DATABASE_URL","valueFrom":"arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:runnerup/prod/database:database_url::"},
+      {"name":"SECRET_KEY","valueFrom":"arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:runnerup/prod/app:SECRET_KEY::"},
+      {"name":"OPENAI_API_KEY","valueFrom":"arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:runnerup/prod/openai:OPENAI_API_KEY::"}
+    ],
+    "logConfiguration": {"logDriver":"awslogs","options":{"awslogs-group":"/ecs/runnerup-prod/worker","awslogs-region":"us-east-1","awslogs-stream-prefix":"worker"}}
+  }]
+}

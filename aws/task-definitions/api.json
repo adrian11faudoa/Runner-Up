@@ -1,0 +1,39 @@
+{
+  "family": "runnerup-prod-api",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/runnerup-prod-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/runnerup-prod-ecs-task",
+  "containerDefinitions": [{
+    "name": "api",
+    "image": "ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/runnerup-prod-api:latest",
+    "essential": true,
+    "portMappings": [{"containerPort": 8000, "protocol": "tcp"}],
+    "command": ["gunicorn","app.main:app","--worker-class","uvicorn.workers.UvicornWorker","--workers","2","--bind","0.0.0.0:8000","--timeout","30"],
+    "environment": [
+      {"name":"ENVIRONMENT","value":"prod"},
+      {"name":"AWS_REGION","value":"us-east-1"},
+      {"name":"USE_MINIO","value":"false"},
+      {"name":"LOG_LEVEL","value":"INFO"}
+    ],
+    "secrets": [
+      {"name":"DATABASE_URL","valueFrom":"arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:runnerup/prod/database:database_url::"},
+      {"name":"SECRET_KEY","valueFrom":"arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:runnerup/prod/app:SECRET_KEY::"},
+      {"name":"STRIPE_SECRET_KEY","valueFrom":"arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:runnerup/prod/stripe:STRIPE_SECRET_KEY::"},
+      {"name":"STRIPE_WEBHOOK_SECRET","valueFrom":"arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:runnerup/prod/stripe:STRIPE_WEBHOOK_SECRET::"},
+      {"name":"OPENAI_API_KEY","valueFrom":"arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:runnerup/prod/openai:OPENAI_API_KEY::"},
+      {"name":"GOOGLE_CLIENT_ID","valueFrom":"arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:runnerup/prod/oauth:GOOGLE_CLIENT_ID::"},
+      {"name":"GOOGLE_CLIENT_SECRET","valueFrom":"arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:runnerup/prod/oauth:GOOGLE_CLIENT_SECRET::"}
+    ],
+    "logConfiguration": {
+      "logDriver": "awslogs",
+      "options": {"awslogs-group":"/ecs/runnerup-prod/api","awslogs-region":"us-east-1","awslogs-stream-prefix":"api"}
+    },
+    "healthCheck": {
+      "command": ["CMD-SHELL","curl -f http://localhost:8000/health || exit 1"],
+      "interval": 30, "timeout": 5, "retries": 3, "startPeriod": 60
+    }
+  }]
+}

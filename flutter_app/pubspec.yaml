@@ -1,4 +1,4 @@
-name: fitflow
+name: runnerup
 description: Professional fitness tracking platform
 publish_to: 'none'
 version: 1.0.0+1
@@ -9,120 +9,38 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-
-  # State Management
   flutter_bloc: ^8.1.4
   equatable: ^2.0.5
-
-  # Dependency Injection
   get_it: ^7.6.7
-  injectable: ^2.3.2
-
-  # Navigation
   go_router: ^13.2.0
-
-  # Network
   dio: ^5.4.1
-  retrofit: ^4.1.0
   connectivity_plus: ^6.0.2
-
-  # Local Storage
-  drift: ^2.15.0
-  sqlite3_flutter_libs: ^0.5.20
-  hive_flutter: ^1.1.0
   flutter_secure_storage: ^9.0.0
-
-  # Maps
   flutter_map: ^6.1.0
   latlong2: ^0.9.0
-
-  # GPS & Sensors
   geolocator: ^11.0.0
-  sensors_plus: ^4.0.2
-  pedometer: ^4.0.0
-
-  # Auth
   google_sign_in: ^6.2.1
   sign_in_with_apple: ^6.1.0
-
-  # Charts
   fl_chart: ^0.67.0
-  syncfusion_flutter_charts: ^24.2.7
-
-  # Ads (AdMob)
   google_mobile_ads: ^4.0.0
-
-  # Payments (Stripe)
   flutter_stripe: ^10.1.1
-
-  # Audio (Voice Coaching)
   flutter_tts: ^4.0.2
-  audioplayers: ^6.0.0
-
-  # UI / Design
   google_fonts: ^6.2.1
   shimmer: ^3.0.0
   cached_network_image: ^3.3.1
-  flutter_svg: ^2.0.10+1
   lottie: ^3.1.0
-  smooth_page_indicator: ^1.1.0
-  percent_indicator: ^4.2.3
-  timeline_tile: ^2.0.0
-
-  # Permissions
   permission_handler: ^11.3.0
-
-  # Notifications
-  flutter_local_notifications: ^17.1.1
-
-  # Share & Export
   share_plus: ^9.0.0
   path_provider: ^2.1.2
-  file_picker: ^8.0.3
-
-  # Background service
-  flutter_background_service: ^5.0.5
-
-  # Utils
   intl: ^0.19.0
-  collection: ^1.18.0
-  rxdart: ^0.27.7
   uuid: ^4.3.3
-  freezed_annotation: ^2.4.1
-  json_annotation: ^4.8.1
-
-  # Health
-  health: ^10.2.0
+  url_launcher: ^6.2.4
+  hive_flutter: ^1.1.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.1
-  build_runner: ^2.4.8
-  drift_dev: ^2.15.0
-  injectable_generator: ^2.4.1
-  freezed: ^2.4.7
-  json_serializable: ^6.7.1
-  retrofit_generator: ^8.1.0
-  mockito: ^5.4.4
-  bloc_test: ^9.1.7
-  integration_test:
-    sdk: flutter
 
 flutter:
   uses-material-design: true
-
-  assets:
-    - assets/images/
-    - assets/animations/
-    - assets/audio/
-    - assets/icons/
-
-  fonts:
-    - family: Rajdhani
-      fonts:
-        - asset: assets/fonts/Rajdhani-Regular.ttf
-        - asset: assets/fonts/Rajdhani-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Rajdhani-Bold.ttf
-          weight: 700

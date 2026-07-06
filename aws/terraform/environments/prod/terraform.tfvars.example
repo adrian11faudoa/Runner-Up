@@ -1,0 +1,16 @@
+aws_region = "us-east-1"
+environment = "prod"
+domain_name = "runnerup.app"
+acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/xxxxxxxx"
+route53_zone_id = "Z1234567890ABCDEF"
+alarm_email = "ops@runnerup.app"
+vpc_cidr = "10.0.0.0/16"
+rds_instance_class = "db.serverless"
+rds_min_capacity = 0.5
+rds_max_capacity = 16
+redis_node_type = "cache.t4g.small"
+redis_num_nodes = 1
+api_desired_count = 2
+api_cpu = 512
+api_memory = 1024
+worker_desired_count = 1

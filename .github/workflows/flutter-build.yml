@@ -1,0 +1,47 @@
+name: Flutter Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Android APK + AAB
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: zulu, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.16.x', channel: stable }
+      - run: flutter pub get
+        working-directory: flutter_app
+      - name: Build APK
+        working-directory: flutter_app
+        run: flutter build apk --release --dart-define=API_BASE_URL=https://api.runnerup.app/v1 --dart-define=CDN_BASE_URL=https://media.runnerup.app --dart-define=STRIPE_PK=${{ secrets.STRIPE_PK_LIVE }} --dart-define=ADMOB_BANNER_ANDROID=${{ secrets.ADMOB_BANNER_ANDROID }}
+      - name: Build AAB
+        working-directory: flutter_app
+        run: flutter build appbundle --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: |
+            flutter_app/build/app/outputs/flutter-apk/app-release.apk
+            flutter_app/build/app/outputs/bundle/release/app-release.aab
+
+  ios:
+    name: iOS IPA
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.16.x', channel: stable }
+      - run: flutter pub get
+        working-directory: flutter_app
+      - name: Build iOS (no code sign)
+        working-directory: flutter_app
+        run: flutter build ios --release --no-codesign --dart-define=API_BASE_URL=https://api.runnerup.app/v1 --dart-define=CDN_BASE_URL=https://media.runnerup.app --dart-define=STRIPE_PK=${{ secrets.STRIPE_PK_LIVE }}
+      - uses: actions/upload-artifact@v4
+        with: { name: ios-release, path: flutter_app/build/ios/iphoneos/Runner.app }
